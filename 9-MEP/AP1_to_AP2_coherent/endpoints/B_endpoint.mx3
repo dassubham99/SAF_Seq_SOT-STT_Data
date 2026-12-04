@@ -1,0 +1,45 @@
+// ==== Geometry / material setup -- copied verbatim from the user's
+// working path_*.mx3 scripts (identical across all three; only the
+// driving STT/SOT differs, and that is excluded here on purpose) ====
+SetGridSize(64, 64, 3)
+SetCellSize(3.125000e-10, 3.125000e-10, 1.000000e-09)
+
+layer_1 := layer(0).intersect(cylinder(2.000000e-08, inf))
+layer_2 := layer(2).intersect(cylinder(2.000000e-08, inf))
+
+SetGeom(layer_1.add(layer_2))
+DefRegion(1, layer_1)
+DefRegion(2, layer_2)
+
+Msat.SetRegion(1, 1.000000e+06)
+Aex.SetRegion(1, 1.600000e-11)
+Ku1.SetRegion(1, 8.000000e+05)
+anisU.SetRegion(1, vector(0.0, 0.0, 1.0))
+
+Msat.SetRegion(2, 1.000000e+06)
+Aex.SetRegion(2, 1.600000e-11)
+Ku1.SetRegion(2, 8.000000e+05)
+anisU.SetRegion(2, vector(0.0, 0.0, 1.0))
+
+// Interlayer (RKKY-like) exchange coupling -- copied verbatim
+J_ex := -2.000000e-01
+AFMAex := 1.000000e+06 * J_ex * 1.000000e-09 * 1.000000e-09
+prefactorZ := Const((2 * AFMAex) / (1.000000e+06 * 1.000000e-09 * 1.000000e-09))
+shif_up := Mul(Add(Mul(Const(-1),m),Shifted(m,0,0, 2)),Shifted(Const(1),0,0, 2))
+shif_down := Mul(Add(Mul(Const(-1),m),Shifted(m,0,0,-2)),Shifted(Const(1),0,0,-2))
+Bc_exc := Mul(prefactorZ, Add(shif_up,shif_down))
+AddFieldTerm(Bc_exc)
+addEdensTerm(Mul(Const(-0.5), Dot(Bc_exc, M_full)))
+
+OutputFormat = OVF2_TEXT
+
+// RELAX_ALPHA is an artificial (large) damping used ONLY to make each
+// string-method sub-step behave like steepest descent -- NOT the
+// system's physical alpha (0.1 in the user's dynamical scripts).
+RELAX_ALPHA := 0.1
+alpha.SetRegion(1, RELAX_ALPHA)
+alpha.SetRegion(2, RELAX_ALPHA)
+m.LoadFile("B_endpoint_seed.ovf")
+minimize()
+SaveAs(m, "B_endpoint")
+print("ENERGY 0 ", E_total)
