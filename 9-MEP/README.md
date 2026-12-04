@@ -1,4 +1,4 @@
-# Final MEP results — clean copy (2026-09-24)
+# Final MEP results
 
 Three folders, one per pathway, each holding only that pathway's
 final converged production run: `history_<tag>.json` (convergence
