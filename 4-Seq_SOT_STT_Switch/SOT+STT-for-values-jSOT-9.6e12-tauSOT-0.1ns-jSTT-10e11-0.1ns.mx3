@@ -1,0 +1,127 @@
+// author:- Subham Das
+// mumax3 encoded
+// Simulation of a Synthetic Antiferromagnet based MTJ with only SOT pulse
+
+// Define the material parameters for both FM layer
+M_sFM := 1e6 			//saturation magnetization (A/m)
+KuFM1 := 0.8e6			// 1st order anisotropy constant
+//KuFM2 := 0.133e5		// 2nd order anisotropy constant
+d_thick := 1e-9 		// thickness of both layers (m)
+Diam := 20e-9 			// diameter of both layers (m)
+alphaFM := 0.1
+AexFM := 16e-12			// ferromagnetic exchange coupling (J/m)
+K_effFM := KuFM1  - 0.5 * mu0 * M_sFM * M_sFM			//effective uniaxial anisotropy constant (J/m3)
+Bk_effFM := 2*K_effFM/M_sFM
+print(K_effFM)
+print(Bk_effFM)
+// //enabledemag = false		
+
+// Define the cell parameters
+x_ycells := 64			// no. of cells along x and y direction
+zcells := 3				// no. of cells along z direction
+cell_sizexy := Diam / x_ycells
+cell_sizez := d_thick
+
+SetGridSize(x_ycells, x_ycells, zcells)
+SetCellSize(cell_sizexy, cell_sizexy, cell_sizez)
+
+//Define layers and geometry
+layer_1 := layer(0).intersect(cylinder(Diam, inf))		//FM Layer 1
+layer_2 := layer(2).intersect(cylinder(Diam, inf))		//FM Layer 2
+
+SetGeom(layer_1.add(layer_2))
+DefRegion(1, layer_1)
+DefRegion(2, layer_2)
+
+//Define Regional material parameters
+
+//For FM-1
+Msat.SetRegion(1, M_sFM)
+Aex.SetRegion(1, AexFM)
+alpha.SetRegion(1, alphaFM)
+Ku1.SetRegion(1, KuFM1)
+anisU.SetRegion(1, vector(0.0, 0.0, 1.0))
+
+//For FM-2
+Msat.SetRegion(2, M_sFM)
+Aex.SetRegion(2, AexFM)
+alpha.SetRegion(2, alphaFM)
+Ku1.SetRegion(2, KuFM1)
+anisU.SetRegion(2, vector(0.0, 0.0, 1.0))
+
+//Define the Inter-Layer Exchange Coupling
+//cell_sizez := d_thick  (cellsize along z direction)
+J_ex := -0.2 		//(in Tesla)
+AFMAex:= M_sFM * J_ex * cell_sizez * cell_sizez 		// (in J/m)
+
+prefactorZ := Const( (2 * AFMAex) / (M_sFM * cell_sizez * cell_sizez))
+
+shif_up := Mul(Add(Mul(Const(-1),m),Shifted(m,0,0, 2)),Shifted(Const(1),0,0, 2))
+shif_down := Mul(Add(Mul(Const(-1),m),Shifted(m,0,0,-2)),Shifted(Const(1),0,0,-2))
+
+Bc_exc := Mul(prefactorZ, Add(shif_up,shif_down))
+AddFieldTerm(Bc_exc)
+addEdensTerm(Mul(Const(-0.5), Dot(Bc_exc, M_full)))
+
+OutputFormat = OVF2_TEXT
+tableadd(m.region(1))
+tableadd(m.region(2))
+tableadd(E_total)
+tableadd(LLtorque.region(1))
+tableadd(STTorque.region(1))
+
+tableadd(LLtorque.region(2))
+tableadd(STTorque.region(2))
+
+//AutoSave(m, 0.5e-12)
+autosave(m.region(1), 0.5e-11)
+autosave(m.region(2), 0.5e-11)
+
+TableAutoSave(0.1e-12)
+
+//FixDt = 0.1e-13
+
+//Define relax magnetization
+m.setregion(1, uniform(0.,0.,-1.))
+m.setregion(2, uniform(0.,0.,1.))
+minimize()
+//m.LoadFile("m_full_relax.ovf")
+
+//Apply SOT in Layer 1
+// set up spacer layer parameters
+lambda = 1
+Pol.SetRegion(1, 0.12)
+Pol.SetRegion(2, 0.0)
+
+epsilonprime = 0
+FreeLayerThickness = d_thick
+fixedlayer = vector(0.0, 1.0, 0.0)
+
+// send SOT current
+j_SOT := 9.6e12       // current density in A/m2
+J.setregion(1, vector(0, 0, j_SOT))
+J.setregion(2, vector(0, 0, 0))
+
+run(0.1e-9)
+
+//Apply STT in Layer 1
+// set up spacer layer parameters
+lambda = 1
+Pol.SetRegion(1, 0.0)
+Pol.SetRegion(2, 0.66)
+
+epsilonprime = 0
+FreeLayerThickness = d_thick
+fixedlayer = vector(0.0, 0.0, -1.0)
+
+// send STT current
+j_STT := 10e11      // current density in A/m2
+J.setregion(1, vector(0, 0, 0))
+J.setregion(2, vector(0, 0, j_STT))
+
+tau_STT := 0.1e-9  // STT pulse-width
+run(tau_STT)
+
+//Final relax
+J = vector(0, 0, 0)
+run(0.3e-9)
