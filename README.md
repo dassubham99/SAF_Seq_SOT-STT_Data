@@ -1,4 +1,5 @@
 # SAF Sequential SOT-STT Switching Data
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24831221.svg)](https://doi.org/10.5281/zenodo.24831221)
 
 This repository contains the MuMax3 simulation scripts, batch automation shell scripts, post-processing Jupyter notebooks, extracted switching matrices, and Minimum Energy Path (MEP) calculations for Spin-Transfer Torque (STT), Spin-Orbit Torque (SOT), and Sequential SOT-STT switching in a Synthetic Antiferromagnet (SAF) based MTJ.
 
